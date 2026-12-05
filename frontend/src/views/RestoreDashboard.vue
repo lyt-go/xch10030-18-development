@@ -181,7 +181,7 @@
 import { onMounted, ref } from 'vue'
 import { fetchJson } from '@/api/client'
 
-interface SimpleDict { [key: string]: unknown }
+interface SimpleDict { [key: string]: any }
 
 const health = ref<SimpleDict | null>(null)
 const healthState = ref<'loading' | 'ready' | 'error'>('loading')

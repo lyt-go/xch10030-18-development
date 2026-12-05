@@ -11,7 +11,7 @@
 .
 ├── frontend/                 Vue 3 + Vite + TypeScript 前端
 │   ├── src/views/WorkbenchView.vue|tsx  全部模块共享工作台
-│   ├── src/data/modules.ts              18个业务模块配置
+│   ├── src/data/modules.ts              19个业务模块配置
 │   ├── src/api/              统一请求封装
 │   └── vite.config.ts        dev server 配置（open: false）
 ├── backend/                  FastAPI（Python） 后端
@@ -62,6 +62,7 @@ npm run dev
 | 外借管理 | `loan_out` | 借展档案 | 藏品编号、借用单位、借展项目 |
 | 运输记录 | `transport_record` | 运输档案 | 运输任务、文物清单、运输方式 |
 | 保险管理 | `insurance_policy` | 保单档案 | 关联文物、保险公司、保险金额 |
+| 馆际保证清单 | `guarantee_list` | 保证清单 | 清单编号、关联文物、旧馆单位、新馆单位 |
 | 数字化项目 | `digitize_project` | 采集任务 | 关联藏品、采集方式、分辨率 |
 | 技艺培训 | `skill_training` | 培训记录 | 培训主题、培训对象、培训讲师 |
 | 学术成果 | `research_pub` | 研究成果 | 成果标题、研究领域、作者 |
@@ -75,3 +76,4 @@ npm run dev
 - 各模块的校验和状态流转位于对应的服务文件中。
 - 列表接口统一返回 `{ items, total, page, size }`，动作接口统一返回 `{ ok, message }`。
 - 状态流转只允许在 `app/services` 里改，路由层不做业务判断。
+- 馆际保证清单签出时归档签发档：`GET /api/guarantee_list/issuances` 列表、`GET /api/guarantee_list/issuance/{签发档号}` 查回已确认交接与当时保额；续保确认对同一文物同一新馆同一险期只产生一笔有效附加费，重投安全。

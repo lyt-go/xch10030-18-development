@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import sqlite3
 
-from app.seed import SEED_ROWS
+from app.seed import SEED_ISSUANCES, SEED_ROWS
 
 
 class Store:
@@ -24,6 +24,18 @@ class Store:
                 [
                     (name, json.dumps(rows, ensure_ascii=False))
                     for name, rows in SEED_ROWS.items()
+                ],
+            )
+            # 馆际保证清单签发档：签出时归档的快照独立于模块记录，查回不随列表状态变动。
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS issuance_archives "
+                "(file_no TEXT PRIMARY KEY, payload TEXT NOT NULL)"
+            )
+            db.executemany(
+                "INSERT OR IGNORE INTO issuance_archives VALUES (?,?)",
+                [
+                    (row["签发档号"], json.dumps(row, ensure_ascii=False))
+                    for row in SEED_ISSUANCES
                 ],
             )
 
@@ -65,6 +77,45 @@ class Store:
 
     def find(self, module, entry_id):
         return next((row for row in self.rows(module) if row["id"] == entry_id), None)
+
+    # ── 馆际保证清单签发档 ─────────────────────────────────────────
+
+    def _query(self, sql, args=()):
+        """有活动写事务时复用同一连接，保证归档与模块更新同生共死。"""
+        active = self.active.get()
+        if active:
+            return active[0].execute(sql, args).fetchall()
+        with closing(self.connect()) as db:
+            return db.execute(sql, args).fetchall()
+
+    def archive_issuance(self, file_no, payload):
+        """写入/更新一份签发档快照；在事务内调用时随事务一起提交。"""
+        encoded = json.dumps(payload, ensure_ascii=False)
+        active = self.active.get()
+        if active:
+            active[0].execute(
+                "INSERT OR REPLACE INTO issuance_archives VALUES (?,?)",
+                (file_no, encoded),
+            )
+            return payload
+        with closing(self.connect()) as db, db:
+            db.execute(
+                "INSERT OR REPLACE INTO issuance_archives VALUES (?,?)",
+                (file_no, encoded),
+            )
+        return payload
+
+    def find_issuance(self, file_no):
+        rows = self._query(
+            "SELECT payload FROM issuance_archives WHERE file_no=?", (file_no,)
+        )
+        return json.loads(rows[0][0]) if rows else None
+
+    def list_issuances(self):
+        rows = self._query(
+            "SELECT payload FROM issuance_archives ORDER BY file_no"
+        )
+        return [json.loads(row[0]) for row in rows]
 
     def overview(self):
         with closing(self.connect()) as db:
